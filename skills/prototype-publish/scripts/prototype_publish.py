@@ -1,4 +1,4 @@
-"""Prototype-only packaging and SSH deployment. Secrets arrive via stdin, never argv."""
+"""Static prototype and document publishing. Secrets arrive via stdin, never argv."""
 from __future__ import annotations
 
 import base64
@@ -18,6 +18,7 @@ from urllib.parse import unquote, urlsplit, quote
 from urllib.request import urlopen, Request
 import uuid
 from document_links import sync_document_links
+from document_site import DocumentSite, excluded, markdown_page
 from repository_contract import load_project, read_manifest, verify_pushed_source, ContractError
 from publication_catalog import refresh_catalog
 from remote_lock import remote_lock
@@ -46,17 +47,28 @@ class Package:
     def __init__(self, root, mode='auto', entry_path=None):
         self.root = Path(root).resolve()
         manifest_path = self.root / '03-html-design-manifest.json'
-        if mode not in ('auto', 'prd', 'html'):
-            raise PublishError('发布模式必须为 auto、prd 或 html。')
+        if mode not in ('auto', 'prd', 'html', 'docs'):
+            raise PublishError('发布模式必须为 auto、prd、html 或 docs。')
         if not self.root.is_dir():
-            raise PublishError('原型资源根目录不存在。')
-        self.html_mode = mode == 'html' or (mode == 'auto' and (entry_path or not manifest_path.exists()))
+            raise PublishError('资源根目录不存在。')
+        if mode == 'auto':
+            mode = 'html' if entry_path or not manifest_path.exists() else 'prd'
+        self.mode = mode
         self.files = {}
         self.source_paths = {}
         self.js_contexts = set()
         self.script_sources = {}
+        if mode == 'docs':
+            if entry_path:
+                raise PublishError('Docs 发布文档文件夹，不接受 EntryPath。')
+            try:
+                self.rewriter = DocumentSite(self.root)
+            except ValueError as error:
+                raise PublishError(str(error)) from error
+            self.entries = self.rewriter.entries
+            return
         self.rewriter = LocalUrlRewriter(self.root)
-        if self.html_mode:
+        if mode == 'html':
             if not entry_path:
                 if (self.root / 'index.html').is_file():
                     entry_path = 'index.html'
@@ -108,7 +120,7 @@ class Package:
         target = posixpath.normpath(posixpath.join(posixpath.dirname(source), decoded))
         if target == '..' or target.startswith('../'):
             raise PublishError(f'依赖越出输出目录：{source}: {value}')
-        if not self.html_mode and navigation and target == 'index.html':
+        if self.mode == 'prd' and navigation and target == 'index.html':
             return  # remote index replaces the local delivery index at the same relative path
         self.add(target, document or source)
 
@@ -140,31 +152,41 @@ class Package:
                 self.javascript(path, rewritten, document)
             return
         suffix = PurePosixPath(path).suffix.lower()
-        prototype_data = suffix == '.json' and (self.html_mode or PurePosixPath(path).parts[0] in ('assets', 'data', 'prototypes'))
-        linked_html = self.html_mode and suffix in ('.html', '.htm')
+        prototype_data = suffix == '.json' and (self.mode != 'prd' or PurePosixPath(path).parts[0] in ('assets', 'data', 'prototypes'))
+        linked_html = self.mode == 'html' and suffix in ('.html', '.htm')
         if any(part.startswith('.') for part in PurePosixPath(path).parts):
             raise PublishError(f'不发布隐藏配置或发布记录：{path}')
         if path not in self.entries and suffix not in RESOURCE_EXTENSIONS and not prototype_data and not linked_html:
             raise PublishError(f'链接指向未发布文档或不支持的资源：{path}')
-        if not self.html_mode and any(part.lower() in ('screenshots', 'references', 'knowledge') for part in PurePosixPath(path).parts):
+        if self.mode == 'prd' and any(part.lower() in ('screenshots', 'references', 'knowledge') for part in PurePosixPath(path).parts):
             raise PublishError(f'禁止发布参考/评审截图：{path}')
-        file = (self.root / path).resolve()
+        source = self.entries.get(path, path) if self.mode == 'docs' else path
+        file = (self.root / source).resolve()
         if not file.is_relative_to(self.root) or not file.is_file():
             raise PublishError(f'依赖缺失或越出输出目录：{path}')
+        if self.mode == 'docs':
+            current = self.root
+            for part in PurePosixPath(source).parts:
+                current = current / part
+                if excluded(current):
+                    raise PublishError(f'文档目录不发布隐藏文件、依赖目录或链接：{source}')
         data = file.read_bytes()
-        self.source_paths[path] = digest(data)
+        self.source_paths[source] = digest(data)
         self.files[path] = data
         if suffix in ('.html', '.htm', '.css', '.js', '.mjs', '.svg'):
             text = data.decode('utf-8-sig')
             if suffix in ('.html', '.htm', '.svg'):
+                markdown = self.mode == 'docs' and markdown_page(source)
+                if markdown:
+                    text = self.rewriter.render_markdown(text)
                 text = self.rewriter.markup(path, text)
                 parser = ResourceParser(self, path)
                 parser.feed(text)
                 parser.close()
                 # Same path, independent index: anchors from the delivery index are stripped.
-                if not self.html_mode:
+                if self.mode == 'prd':
                     text = re.sub(r'''(href\s*=\s*)(["'])([^"']+)\2''', lambda m: self.rewrite_home(path, m), text, flags=re.I)
-                self.files[path] = text.encode('utf-8')
+                self.files[path] = self.rewriter.reader(source, text) if markdown else text.encode('utf-8')
             elif suffix == '.css':
                 text = self.rewriter.css(path, text)
                 self.files[path] = text.encode('utf-8')
@@ -188,7 +210,9 @@ class Package:
             self.add(path)
         if self.rewriter.errors:
             raise PublishError('以下本机或私网链接无法转换，未发布：\n' + '\n'.join(dict.fromkeys(self.rewriter.errors)))
-        if self.html_mode and 'index.html' in self.files:
+        if self.mode == 'docs':
+            return self.rewriter.build(self.files)
+        if self.mode == 'html' and 'index.html' in self.files:
             return self.files
         links = ''.join(f'<li><a href="{quote(path)}">{html.escape(label)}</a></li>' for path, label in self.entries.items())
         self.files['index.html'] = ('<!doctype html><html lang="zh-CN"><meta charset="UTF-8">'
@@ -404,8 +428,8 @@ def cleanup_releases(remote, publication_id, version):
                '-exec rm -rf -- {} +')
 
 
-def publication_state(root, prd=False):
-    path = Path(root) / '.prototype-publication.json'
+def publication_state(root, prd=False, docs=False):
+    path = Path(root) / ('.docs-publication.json' if docs else '.prototype-publication.json')
     state = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     # A copied output folder is a new publication, not permission to overwrite the original.
     identity = str(Path(root).resolve())
@@ -428,13 +452,12 @@ def execute(request, remote_factory=Remote):
     action = request['action']
     if action not in ('check', 'initialize', 'publish', 'refreshcatalog'):
         raise PublishError('未知发布操作。')
-    prd = (action == 'publish' and request.get('mode', 'auto') != 'html'
-           and not request.get('entryPath')
-           and (Path(request['outputDirectory']) / '03-html-design-manifest.json').is_file())
+    prd = False
     remote = None
     try:
         if action == 'publish':
             package = Package(request['outputDirectory'], request.get('mode', 'auto'), request.get('entryPath'))
+            prd = package.mode == 'prd'
             files = package.build()
             if prd:
                 commit = verify_pushed_source(package.root, package.source_paths, request['config'])
@@ -451,7 +474,7 @@ def execute(request, remote_factory=Remote):
                     save_json(state_path, state)
                     sync_document_links(package.root, state)
                     return dict(record, status='unchanged')
-            state_path, state = publication_state(request['outputDirectory'], prd=prd)
+            state_path, state = publication_state(package.root, prd=prd, docs=package.mode == 'docs')
             state['lastAttempt'] = {'status': 'pending', 'time': datetime.now(timezone.utc).isoformat()}
             save_json(state_path, state)
             if prd:
@@ -464,6 +487,9 @@ def execute(request, remote_factory=Remote):
         if action == 'refreshcatalog':
             return {'status': 'catalog-updated', **refresh_catalog(remote)}
         result = deploy(remote, files, state['publicationId'], uuid.uuid4().hex)
+        if package.mode == 'docs':
+            result['documents'] = [{'path': source, 'url': result['url'] + 'docs/' + quote(path)}
+                                   for path, source in package.entries.items()]
         if prd:
             result.update(sourceCommit=commit, packageDigest=package_digest, publicationId=state['publicationId'])
         state.update(lastSuccess=result, lastAttempt={'status': 'published', 'time': datetime.now(timezone.utc).isoformat()})

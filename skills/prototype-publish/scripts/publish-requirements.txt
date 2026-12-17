@@ -1,1 +1,2 @@
 paramiko>=3.5,<5
+markdown-it-py>=3,<5

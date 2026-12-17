@@ -2,16 +2,18 @@ $ErrorActionPreference = 'Stop'
 $script = Join-Path $PSScriptRoot '../scripts/Invoke-PrototypePublish.ps1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('prd-credentials-' + [Guid]::NewGuid().ToString('N'))
 try {
-  function Assert-ConfigurationBlocked([string]$ExpectedReason) {
+  function Assert-ConfigurationBlocked([string]$ExpectedReason, [string]$Mode = 'Html') {
     $failure = $null
-    try { & $script -Action Publish -Mode Html -OutputDirectory (Join-Path $temporary 'source') -ConfigDirectory $temporary }
+    try { & $script -Action Publish -Mode $Mode -OutputDirectory (Join-Path $temporary 'source') -ConfigDirectory $temporary }
     catch { $failure = $_.Exception.Message }
     if (-not $failure -or -not $failure.Contains('本次未发布') -or -not $failure.Contains($ExpectedReason) -or -not $failure.Contains('-Action Configure') -or -not $failure.Contains('-Action Check')) {
       throw "Expected actionable configuration failure: $failure"
     }
     if (Test-Path (Join-Path $temporary 'source/.prototype-publication.json')) { throw 'Unconfigured publish changed source state' }
+    if (Test-Path (Join-Path $temporary 'source/.docs-publication.json')) { throw 'Unconfigured publish changed document state' }
   }
   Assert-ConfigurationBlocked '尚未配置服务器'
+  Assert-ConfigurationBlocked '尚未配置服务器' 'Docs'
   New-Item -ItemType Directory -Force -Path $temporary | Out-Null
   '{}' | Set-Content (Join-Path $temporary 'server.json') -Encoding UTF8
   Assert-ConfigurationBlocked 'host'

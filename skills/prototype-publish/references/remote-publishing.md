@@ -1,6 +1,6 @@
-# Linux 原型发布
+# Linux 原型与文档目录发布
 
-用于独立发布静态原型、发布已有 PRD 产物或配置服务器。历史 HTML 不要求补做需求或设计评审；发布不意味着 browser-verified 或 accepted。
+用于发布独立文档目录、静态原型、已有 PRD 产物或配置服务器。历史 HTML 和开发文档不要求补做需求或设计评审；发布不意味着 browser-verified 或 accepted。
 
 ## 配置一次
 
@@ -42,6 +42,21 @@ Configure 通过安全提示输入密码，也支持已取得的 `SecureString` 
 
 Initialize 探测 systemd、apt/dnf、权限和端口，安装 Nginx，维护 `/etc/nginx/conf.d/prd-prototypes.conf` 和专用根目录。已有非本工具管理的同名配置/目录、端口冲突或缺少 conf.d include 时停止。先 `nginx -t` 后启动/重载，站点修改失败恢复原配置；已安装的软件包和创建的专用目录保留便于诊断，不卸载其他服务。若 SELinux 策略阻止端口绑定或读取，报告 Nginx/systemd 错误，由管理员配置对应策略后重试；不关闭 SELinux。防火墙和云安全组不自动修改。
 
+## 上传开发文档文件夹
+
+选择一个专门分享的本地文件夹。开发通过技能或 PowerShell 上传，读者通过浏览器访问。已有发布环境在升级后首次处理 Markdown 时运行一次 InstallRuntime 安装 markdown-it-py。无需修改服务器或重装 Nginx。
+
+```powershell
+& $publisher -Action InstallRuntime
+& $publisher -Action Publish -Mode Docs -OutputDirectory 'D:\开发文档\订单'
+```
+
+- 文件夹名是目录页标题。按子目录列出所有可见的 UTF-8 `.html`、`.htm`、`.md` 和 `.markdown` 文件，无需手写首页。不传 EntryPath。Auto 不会切换到 Docs。
+- 目录页占用发布根路径。原文件的相对结构放在 `docs/` 下，已有 `index.html` 可单独访问。`接口/查询.md` 生成 `docs/接口/查询.md.html`，不上传 Markdown 源文件。支持表格、代码块、标题锚点和相对链接，Markdown 内嵌 HTML 显示为文本。引用其他文档时可以直接写源文件名，转换会保留查询参数和锚点。与已有文件冲突时请改名并同步相对链接。
+- 仅收集文档引用的图片、样式、脚本等依赖。跳过隐藏项、链接目录和 node_modules。空目录、PRD 工作目录、依赖缺失或越界时停止。HTML 仍能执行脚本，仅发布可信且可共享的内容。能访问该站点的读者也能从动态汇总页找到目录。
+- 成功后 `url` 为目录地址，`documents` 列出源相对路径 `path` 和直链 `url`。保留本机 `.docs-publication.json`，同一路径重发会完整替换内容，已移除的文档随之下线。复制到其他路径产生新地址。Docs 与普通 Html 发布记录独立，不改写 PRD 文件。
+- 使用下文相同的上传、HTTP 校验和回退流程。再打开目录，分别进入 HTML 和 Markdown，检查中文、图片、表格和跨页导航。
+
 ## 每次原型更新
 
 PRD 流程先由 prd 完成 postwrite 和静态检查，再调用：
@@ -69,11 +84,11 @@ PRD 流程先由 prd 完成 postwrite 和静态检查，再调用：
 - 服务器需要 `bash` 和 `flock`。锁等待上限 60 秒；锁由远程进程持有，正常结束、连接 EOF 或进程退出时释放。客户端每 10 秒发送心跳，心跳响应超时 15 秒即关闭发布连接；服务器连续 60 秒未收到心跳则退出释放锁。断连后无法确认的切换或回退仍须检查远程状态，不能声称已验收。
 - `.locks/` 中的文件是内核锁的固定身份，文件存在不表示占用，不应删除这些文件。旧版 `.publish-lock` 目录不再参与新协议，因此遗留目录不阻塞新版发布，也不会被自动删除。升级前结束所有旧版发布/汇总刷新进程，并统一更新客户端；新旧协议不可混跑。
 
-脚本返回 JSON 状态和 URL，并在输出目录记录 `.prototype-publication.json`。回复给出链接、当前发布结果、浏览器验证和用户验收状态。PRD 流程由 prd 同步本地交付入口；历史模式不改写源 HTML。上传成功但 HTTP 不通不算发布成功，提示检查访问地址、端口、防火墙与云安全组。回退失败时单独报告远程状态需人工核对，不声称旧版可用。
+原型发布返回 JSON 状态和 URL，并在输出目录记录 `.prototype-publication.json`。回复给出链接、当前发布结果、浏览器验证和用户验收状态。PRD 流程由 prd 同步本地交付入口；历史模式不改写源 HTML。上传成功但 HTTP 不通不算发布成功，提示检查访问地址、端口、防火墙与云安全组。回退失败时单独报告远程状态需人工核对，不声称旧版可用。
 
-## 全局原型汇总页
+## 全局原型与文档汇总页
 
-基础访问地址加 / 为汇总页。浏览器打开或点击刷新时读取 catalog/ JSON 目录接口，只列出 32 位发布 ID 目录，再从各入口 index.html 读取标题和 Last-Modified（北京时间显示）。404 的失效入口不展示；接口失败和单项读取失败有明确提示，不伪装成空列表。请求禁用缓存，最多同时读取 4 个原型首页。发布、更新或移除入口后，无需改写汇总文件。
+基础访问地址加 / 为汇总页。浏览器打开或点击刷新时读取 catalog/ JSON 目录接口，只列出 32 位发布 ID 目录，再从各入口 index.html 读取标题和 Last-Modified（北京时间显示）。404 的失效入口不展示；接口失败和单项读取失败有明确提示，不伪装成空列表。请求禁用缓存，最多同时读取 4 个首页。每个 Docs 文件夹显示为一个入口。已有动态汇总页也能列出文档，仅更新界面文案时可单独执行 RefreshCatalog。日常发布不改写汇总文件。
 
 团队应统一升级发布技能，避免旧版客户端再次覆盖动态汇总页。
 
@@ -106,7 +121,7 @@ Prd 使用需求目录下的 requirement.json：固定 publicationId、目标与
 
 ## 验收
 
-自动测试命令：
+在已安装 `skills/prototype-publish/scripts/publish-requirements.txt` 的 Python 环境中执行自动测试：
 
 ```powershell
 python -m unittest discover -s skills/prototype-publish/tests -p 'test_*.py' -v

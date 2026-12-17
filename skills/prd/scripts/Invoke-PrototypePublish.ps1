@@ -8,7 +8,7 @@ param(
   [string]$RemoteRoot = '/var/www/_tmp/prototypes',
   [string]$BaseUrl,
   [string]$OutputDirectory,
-  [ValidateSet('Auto','Prd','Html')][string]$Mode = 'Auto',
+  [ValidateSet('Auto','Prd','Html','Docs')][string]$Mode = 'Auto',
   [string]$EntryPath,
   [switch]$LinksPending,
   [string]$TrustFingerprint,

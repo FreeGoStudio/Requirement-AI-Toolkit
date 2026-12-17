@@ -1,11 +1,11 @@
 ---
 name: prototype-publish
-description: "发布静态 HTML 原型到已配置的 Linux 临时服务器，支持历史 HTML 文件或目录，以及 prd 清单产物。收集依赖、校验上传、更新固定链接并在失败时回退；不负责需求澄清、原型设计或正式应用部署。"
+description: "把开发文档文件夹（HTML、Markdown）上传为可浏览的网页目录，或发布历史 HTML 和 PRD 原型。复用已配置的 Linux 临时服务器，收集依赖、校验上传、更新固定链接并在失败时回退。"
 ---
 
-# 静态原型发布
+# 原型与文档目录发布
 
-使用中文。先读取 `references/remote-publishing.md`，复用本机服务器配置；PRD 使用随 Git 保存的 requirement.json 固定身份，普通 Html 使用目标目录的 `.prototype-publication.json`，日常发布使用配置中的普通账号。已就绪服务器不执行 Initialize、不索取 root 或 sudo、不修改 Nginx；环境配置交给 prd-setup，或按用户授权调用本技能 Configure、InstallRuntime、Check。
+使用中文。先读取 `references/remote-publishing.md`，复用本机服务器配置和普通发布账号。PRD 使用随 Git 保存的 requirement.json 固定身份，Html 使用目标目录的 `.prototype-publication.json`，Docs 单独使用 `.docs-publication.json`。已就绪服务器不执行 Initialize、不索取 root 或 sudo、不修改 Nginx；环境配置交给 prd-setup，或按用户授权调用本技能 Configure、InstallRuntime、Check。
 
 ## 发布前检查配置
 
@@ -20,10 +20,11 @@ description: "发布静态 HTML 原型到已配置的 Linux 临时服务器，�
 Prd 模式仅接受 schemaVersion=2 的当前高保真清单和 requirement.json，元数据路径相对 Git 仓库根目录。先读取同级 prd/references/repository-contract.md。清单含 low 字段（包括空字段）时提示“请先要求 AI 迁移项目”，不自动忽略、不转换、不发布。用户明确要求迁移后按 prd 当前规则处理；不得改用 Html 模式绕过这个检查。独立普通 HTML 发布仍可使用 Html 模式。
 
 - PRD 产物：使用 `-Mode Prd -OutputDirectory '<交付目录>'`，仅发布清单登记的原型和依赖。需求与设计治理由 prd 在调用前完成，本技能不重做业务评审。
+- 文档文件夹：用户明确要上传一组文档、生成网页目录或分享 Markdown 文件夹时，用 `-Mode Docs -OutputDirectory '<专用文档目录>'`，不传 EntryPath。先核对分享范围，所有可见子目录中符合条件的文档都会上线，包括互相没有链接的文件。不要选择整个仓库或 PRD 工作目录。按参考说明检查 Markdown 依赖。首次使用或发布失败后保留本机记录。
 - 历史 HTML：使用 `-Mode Html -OutputDirectory '<资源根目录>' -EntryPath '<入口相对路径>'`，无需 PRD 清单、规格或历史评审。只有单个 HTML 时也可把文件绝对路径直接传给 OutputDirectory，父目录作为资源根目录。
 - Auto 优先使用已有 PRD 清单；显式 EntryPath 则按历史 HTML 处理。无清单时选 index.html，否则只在根目录恰有一个 HTML 时自动选入口；存在歧义才询问。
 
-资源根目录是允许发布的边界。先检查入口及其引用，只收集可达 HTML 和资源，不整体上传目录；历史模式会跟随入口中的包内页面链接，若链接通往不应分享的文档，先说明并处理发布范围。越界、缺失和无法识别的动态引用报告具体位置，不扩大根目录来静默绕过。历史文件保持不变，只构建发布副本；根目录无被引用的 index.html 时生成导航入口。
+资源根目录是允许发布的边界。Docs 以每篇文档为入口，其他模式以选定原型为入口，只收集入口及其依赖。历史模式会跟随入口中的包内页面链接，若链接通往不应分享的文档，先说明并处理发布范围。越界、缺失和无法识别的动态引用报告具体位置，不扩大根目录来静默绕过。历史文件保持不变，只构建发布副本；根目录无被引用的 index.html 时生成导航入口。
 
 ## 执行与验收
 
@@ -43,6 +44,6 @@ Prd 发布成功后自动保存 publication-record.json，并更新 requirement.
 
 汇总首页打开或点击刷新时，直接读取 Nginx 的 catalog/ JSON 目录接口，再读取各原型首页标题和更新时间。Publish 不生成或上传汇总文件。新服务器 Initialize 安装动态汇总页；已有服务器需管理员一次性执行 scripts/upgrade-catalog-server.sh（专用根目录、访问前缀），再由发布账号执行 -Action RefreshCatalog 安装/升级页面。接口未就绪时保留原汇总页，不静默回退到静态列表。此迁移是单独的环境升级，不在日常发布中自动修改 Nginx。
 
-回复发布目录、访问链接、版本结果和未验证项。HTTP 校验不能替代浏览器中文、样式和交互检查；没有浏览器能力时明确待验收。仅发布原型，不修改业务内容，不接真实后端，不部署正式应用。
+回复发布目录、访问链接、版本结果和未验证项。Docs 返回目录 URL、文档数量及用户需要的单篇直链（取自 documents），检查目录到正文、图片和跨文档跳转。HTTP 校验不能替代浏览器中文、样式和交互检查；没有浏览器能力时明确待验收。仅发布选定的静态内容，不修改业务内容，不接真实后端，不部署正式应用。
 
 重新发布同一需求时，复用 requirement.json 的固定发布 ID；内容发生变化时完整打包到独立上传目录。只有记录回写且包摘要、固定 URL 及 HTTP 内容一致时跳过重复上传。验证固定首页和全部文件内容后才报告成功，并清理该需求的旧版本。cleanupWarning 表示新展示已更新但旧版本清理未完成，必须告知用户；失败记录不能由上一成功链接替代。

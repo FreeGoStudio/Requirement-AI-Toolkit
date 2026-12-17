@@ -8,7 +8,7 @@ param(
   [string]$RemoteRoot = '/var/www/_tmp/prototypes',
   [string]$BaseUrl,
   [string]$OutputDirectory,
-  [ValidateSet('Auto','Prd','Html')][string]$Mode = 'Auto',
+  [ValidateSet('Auto','Prd','Html','Docs')][string]$Mode = 'Auto',
   [string]$EntryPath,
   [switch]$LinksPending,
   [string]$TrustFingerprint,
@@ -20,7 +20,7 @@ $configPath = Join-Path $ConfigDirectory 'server.json'
 $python = Join-Path $ConfigDirectory 'runtime/Scripts/python.exe'
 $worker = Join-Path $PSScriptRoot 'prototype_publish.py'
 function Sync-DocumentLinks([bool]$Pending) {
-  if (-not $OutputDirectory -or $Mode -eq 'Html' -or $EntryPath -or (Test-Path -LiteralPath $OutputDirectory -PathType Leaf)) { return }
+  if (-not $OutputDirectory -or $Mode -in 'Html','Docs' -or $EntryPath -or (Test-Path -LiteralPath $OutputDirectory -PathType Leaf)) { return }
   if (-not (Test-Path -LiteralPath (Join-Path $OutputDirectory '03-html-design-manifest.json') -PathType Leaf)) { return }
   $linkPython = if (Test-Path -LiteralPath $python) { $python } else { (Get-Command python -ErrorAction Stop).Source }
   $linkArgs = @('-X', 'utf8', (Join-Path $PSScriptRoot 'document_links.py'), '--root', $OutputDirectory)
@@ -63,7 +63,7 @@ if ($Action -eq 'InstallRuntime') {
     if ($LASTEXITCODE -ne 0) { throw '创建 Python 虚拟环境失败，需要可用的 Python 3.10+。' }
   }
   & $python -m pip install -r (Join-Path $PSScriptRoot 'publish-requirements.txt')
-  if ($LASTEXITCODE -ne 0) { throw '安装 SSH 发布依赖失败。' }
+  if ($LASTEXITCODE -ne 0) { throw '安装发布依赖失败。' }
   return
 }
 function Require-ServerConfiguration([string]$Reason) {
@@ -80,6 +80,9 @@ if ($missing.Count -gt 0) { Require-ServerConfiguration ("缺少配置项：" + 
 if (-not (Test-Path -LiteralPath $python)) { throw '尚未安装发布运行时，请先运行 InstallRuntime。' }
 if ($Action -eq 'Publish') {
   if (-not $OutputDirectory) { throw 'Publish 需要 OutputDirectory。' }
+  if ($Mode -eq 'Docs' -and ($EntryPath -or -not (Test-Path -LiteralPath $OutputDirectory -PathType Container))) {
+    throw 'Docs 需要指定文档文件夹，不接受单个文件或 EntryPath。'
+  }
   if (Test-Path -LiteralPath $OutputDirectory -PathType Leaf) {
     if ($EntryPath) { throw '指定单个 HTML 文件时不要同时指定 EntryPath。' }
     $EntryPath = Split-Path -Leaf $OutputDirectory

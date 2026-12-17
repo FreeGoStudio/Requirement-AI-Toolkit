@@ -4,7 +4,7 @@
 
 - `skills/prd`：问题探索、业务方案比较、范围收敛、业务模型、参考分析、PRD/流程图/BDD、视觉方向、设计系统与高模评审。
 - `skills/prd-setup`：技能安装、本地 HTML 预览与 Linux 原型发布环境配置。
-- `skills/prototype-publish`：独立发布历史 HTML 或 PRD 原型到临时服务器，复用账号、发布 ID 和访问链接。
+- `skills/prototype-publish`：将 HTML 和 Markdown 文件夹发布为网页目录，或独立发布历史 HTML 和 PRD 原型，复用账号、发布 ID 和访问链接。
 
 ## 使用与产出
 
@@ -80,6 +80,24 @@ $prd-setup 配置 Linux 原型发布服务器，自动准备 Nginx；后续原�
 首次准备服务器需支持 systemd、apt/dnf，并提供 root 或 sudo 权限；团队成员发布无需这些权限。默认发布地址为 `http://服务器地址:端口/_tmp/prototypes/<发布ID>/`，每次更新沿用地址；本地仍保存完整需求交付，服务器仅公开原型及依赖资源。未配置时保持本地流程。已配置但发布失败时明确报错并保留上次成功版本；HTTP 访问与浏览器交互验收分别记录。
 
 配置命令、依赖、限制与故障处理见 [Linux 原型发布说明](skills/prototype-publish/references/remote-publishing.md)。
+
+### 发布开发文档目录
+
+开发把要分享的 HTML 和 Markdown 放在一个专用文件夹里，可按模块建子目录。参考[示例文件夹](examples/document-publish)。在已配置发布服务器的机器上，更新技能后可直接说：
+
+```text
+$prototype-publish 把 D:\开发文档\订单 作为文档目录上传，返回网页目录和每篇文档的链接。
+```
+
+也可在仓库根目录使用 PowerShell 7。旧环境首次发布 Markdown 需要更新本机运行时：
+
+```powershell
+$publisher = './skills/prototype-publish/scripts/Invoke-PrototypePublish.ps1'
+& $publisher -Action InstallRuntime
+& $publisher -Action Publish -Mode Docs -OutputDirectory 'D:\开发文档\订单'
+```
+
+目录页按文件夹分组。Markdown 转为网页，HTML 保留样式和交互。发布会包含文件夹里所有符合条件的文档，包括没有被其他页面引用的文件。只放可信、允许共享的内容。重新发布同一目录会更新固定链接，删除的文件也会下线。开发通过技能上传，网页供读者浏览，沿用现有站点的访问权限。详见[文档发布说明](skills/prototype-publish/references/remote-publishing.md#上传开发文档文件夹)。
 
 ### 发布历史 HTML
 

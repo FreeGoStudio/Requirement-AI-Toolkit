@@ -17,7 +17,7 @@ async function readCatalog(fetcher, parseTitle) {
         });
         if (page.status === 404) continue;
         if (!page.ok) throw new Error('首页读取失败');
-        const title = parseTitle(await page.text()).trim().slice(0, 160) || '未命名原型';
+        const title = parseTitle(await page.text()).trim().slice(0, 160) || '未命名';
         entries.push({id: item.name, title, updated: page.headers.get('Last-Modified') || item.mtime});
       } catch (_) { failures++; }
     }
@@ -51,11 +51,11 @@ if (typeof document !== 'undefined') {
         date.textContent = '更新时间：' + (Number.isFinite(Date.parse(item.updated)) ?
           new Date(item.updated).toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai', hour12: false}) : '未知');
         const open = document.createElement('a');
-        open.href = link.href; open.className = 'open'; open.textContent = '打开原型 →';
+        open.href = link.href; open.className = 'open'; open.textContent = '打开 →';
         card.append(meta, heading, date, open); grid.append(card);
       }
-      status.textContent = failures ? `已加载 ${entries.length} 个原型，另有 ${failures} 项读取失败，请刷新重试。` :
-        entries.length ? `共 ${entries.length} 个原型` : '还没有已发布的原型。';
+      status.textContent = failures ? `已加载 ${entries.length} 项，另有 ${failures} 项读取失败，请刷新重试。` :
+        entries.length ? `共 ${entries.length} 项` : '还没有已发布的原型或文档。';
     } catch (error) {
       status.textContent = '加载失败：' + error.message + '。请重试；若持续失败，请检查服务器目录接口。';
     } finally { button.disabled = false; }
