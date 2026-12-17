@@ -43,11 +43,13 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(set(files), {'index.html', 'docs/index.html', 'docs/ui.css', 'docs/bg.png',
                                      'docs/说明 & 规范.MD.html', 'docs/图.svg', 'docs/流程/订单.htm'})
         home = files['index.html'].decode()
+        self.assertIn('<meta name="publication-kind" content="docs">', home)
         self.assertIn('开发 &amp; 联调', home)
         self.assertIn(quote('docs/说明 & 规范.MD.html'), home)
         self.assertIn(quote('docs/流程/订单.htm'), home)
         self.assertEqual(files['docs/index.html'], original.read_bytes())
         page = files['docs/说明 & 规范.MD.html'].decode()
+        self.assertNotIn('publication-kind', page)
         self.assertIn('<h1 id="联调">联调</h1>', page)
         self.assertNotIn('<script>', page)
         self.assertNotIn(b'private', b''.join(files.values()))

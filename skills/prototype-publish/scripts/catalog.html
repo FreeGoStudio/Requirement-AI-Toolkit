@@ -1,19 +1,99 @@
 <!doctype html>
 <!-- Managed by prototype-publish: catalog -->
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>原型与文档汇总</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#203148;font-family:system-ui,"Microsoft YaHei",sans-serif}
-main{max-width:1080px;margin:0 auto;padding:56px 24px}header{margin-bottom:32px}.tag{display:inline-block;background:#e8eefc;color:#3556a4;border-radius:24px;padding:6px 12px;font-size:13px}
-h1{font-size:clamp(28px,5vw,40px);margin:20px 0 12px}header p,footer{color:#637083;line-height:1.7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
-article{background:white;border:1px solid #e0e7ef;border-radius:16px;padding:24px;display:flex;flex-direction:column;align-items:flex-start}
-.meta{font-family:monospace;font-size:12px;color:#637083}h2{font-size:20px;line-height:1.5;margin:12px 0;overflow-wrap:anywhere}a{color:#245ac5;text-decoration:none}a:hover{text-decoration:underline}a:focus-visible{outline:3px solid #93c5fd;outline-offset:4px}
-article p{font-size:13px;color:#637083;margin:0 0 24px}.open{margin-top:auto;font-weight:600}footer{margin-top:32px;font-size:13px}.empty{padding:24px;background:white;border-radius:16px}
-
-button{font:inherit;padding:9px 18px;border:1px solid #ccd6e8;border-radius:8px;background:white;cursor:pointer}
-</style></head><body><main><header><span class="tag">临时发布环境</span><h1>已发布的原型与文档</h1>
-<p>列表仅显示当前版本。点击标题可打开原型或文档目录。</p><button id="refresh" type="button">刷新列表</button></header>
-<p id="status" role="status" aria-live="polite">正在加载…</p><section id="entries" class="grid" aria-label="原型与文档列表"></section>
-<footer>更新时间按北京时间显示。原型仅供演示与评审。</footer></main>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>团队资源中心</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fb;color:#203148;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1136px;margin:auto;padding:48px 28px}
+header,.toolbar,.filters,.search,.meta,.title{display:flex;align-items:center}
+header,.toolbar,.meta,.title{justify-content:space-between;gap:16px}
+h1{font-size:clamp(26px,4vw,36px);margin:0;letter-spacing:-.02em}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:transparent;border:0;padding:0}
+button:disabled{cursor:wait;opacity:.6}
+#refresh{display:flex;align-items:center;gap:7px;padding:9px 14px;background:white;border:1px solid #d4dce9;border-radius:9px;font-size:14px}
+#refresh:hover,.filters button:hover{color:#2154b0}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;flex:none}
+.search{margin:24px 0 18px;background:white;border:1px solid #d4dce9;border-radius:12px;gap:12px;padding:0 18px;color:#637083}
+.search:focus-within{border-color:#5481d9;box-shadow:0 0 0 3px #e2ebff}
+input{width:100%;min-width:0;outline:none;border:0;padding:16px 0;color:#203148;background:transparent}
+input::placeholder{color:#697990}
+input::-webkit-search-cancel-button{display:none}
+#clear{flex:none;color:#245ac5;font-size:14px}
+.toolbar{border-bottom:1px solid #dae1ec;flex-wrap:wrap}
+.filters{gap:28px}
+.filters button{display:flex;align-items:center;gap:7px;padding:12px 0;font-weight:600;color:#53647a;border-bottom:3px solid transparent}
+.filters span{font-size:12px;padding:1px 7px;border-radius:10px;background:#e7ecf3;font-variant-numeric:tabular-nums}
+.filters [aria-pressed=true]{color:#2057bc;border-color:currentColor}
+.filters [aria-pressed=true] span{background:#dfebff}
+#status,footer,.meta,.empty{font-size:14px;color:#637083}
+#status{margin:0 0 4px}
+#status.warning{color:#904416}
+h2{font-size:19px;margin:28px 0 14px;display:flex;align-items:center;gap:10px}
+h2::before{content:"";height:17px;width:4px;border-radius:4px;background:var(--accent)}
+section{--accent:#245ac5;--tint:#eaf1ff}
+section[data-kind=docs]{--accent:#087668;--tint:#ddf4ee}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+article{background:white;border:1px solid #dfe6f0;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+article:hover{border-color:#b6c8e1;box-shadow:0 4px 14px #17375c08}
+.meta{font-size:13px;gap:8px}
+.kind{color:var(--accent);background:var(--tint);padding:3px 9px;border-radius:6px;font-weight:600}
+code{font-size:12px;letter-spacing:.04em}
+a{color:var(--accent);text-decoration:none;overflow-wrap:anywhere}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+:focus-visible:not(input){outline:3px solid #8ab6ff;outline-offset:3px}
+.title{font-size:18px;line-height:1.55;font-weight:600;color:#1b304a}
+.title:hover,.title span{color:var(--accent)}
+.files{margin:0;padding:12px 0 0;border-top:1px solid #edf0f4;list-style:none;font-size:14px}
+.files li+li{margin-top:8px}
+time{display:block;margin-top:auto;font-size:13px;color:#637083}
+footer{margin-top:32px}
+.empty{margin:24px 0;text-align:center;background:white;border-radius:12px;padding:48px 20px}
+.empty strong{display:block;color:#203148;font-size:18px;margin-bottom:8px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  main{padding:26px 16px}
+  .toolbar{gap:10px;padding-bottom:8px}
+  .filters{width:100%;justify-content:space-between;gap:4px}
+  .filters button{font-size:14px;gap:4px}
+  #refresh{padding:8px 10px}
+  .search{margin:20px 0 8px;padding:0 12px;gap:8px}
+  input{padding:13px 0}
+  .grid{grid-template-columns:1fr;gap:12px}
+  h2{margin:22px 0 12px}
+  article{padding:16px;gap:12px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>团队资源中心</h1>
+    <button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7"/></svg>刷新列表</button>
+  </header>
+  <div class="search" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+    <input type="search" id="query" aria-label="全局搜索" placeholder="搜索原型、文档、路径或发布 ID" autocomplete="off">
+    <button id="clear" aria-label="清空搜索" hidden>清空</button>
+  </div>
+  <div class="toolbar">
+    <div class="filters" role="group" aria-label="资源分类">
+      <button data-filter="all" aria-pressed="true">全部 <span>–</span></button>
+      <button data-filter="prototypes" aria-pressed="false">产品原型 <span>–</span></button>
+      <button data-filter="docs" aria-pressed="false">开发文档 <span>–</span></button>
+    </div>
+    <p id="status" role="status" aria-live="polite">正在加载…</p>
+  </div>
+  <div id="entries"></div>
+  <footer>各分类按最近更新排序，时间为北京时间。</footer>
+</main>
 <script>
 /* CATALOG_SCRIPT */
-</script></body></html>
+</script>
+</body>
+</html>

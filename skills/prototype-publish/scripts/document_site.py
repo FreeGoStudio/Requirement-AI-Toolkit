@@ -82,10 +82,11 @@ class DocumentSite(LocalUrlRewriter):
                 token.attrSet('id', anchor)
         return parser.renderer.render(tokens, parser.options, {})
 
-    def page(self, title, content):
+    def page(self, title, content, *, directory=False):
+        marker = '<meta name="publication-kind" content="docs">' if directory else ''
         return ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                f'<title>{escape(title)}</title><style>{STYLE}</style></head>'
+                f'{marker}<title>{escape(title)}</title><style>{STYLE}</style></head>'
                 f'<body><main>{content}</main></body></html>').encode('utf-8')
 
     def reader(self, path, body):
@@ -107,7 +108,7 @@ class DocumentSite(LocalUrlRewriter):
         for folder, rows in sorted(groups.items()):
             heading = f'<h2>{escape(folder)}</h2>' if folder else ''
             sections.append(f'<section>{heading}<ul>{"".join(rows)}</ul></section>')
-        site['index.html'] = self.page(title + ' · 文档目录', ''.join(sections))
+        site['index.html'] = self.page(title + ' · 文档目录', ''.join(sections), directory=True)
         return site
 
 
